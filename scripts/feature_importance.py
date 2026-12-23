@@ -386,6 +386,7 @@ def plot_centroids(
         # Time domain plot (left column)
         time_axis = np.arange(len(waveform)) / sampling_rate
         axes[i, 0].plot(time_axis, waveform)
+        axes[i, 0].set_xlim(time_axis[0], time_axis[-1])
         axes[i, 0].set_xlabel("Time (s)")
         axes[i, 0].set_title(
             f"#{idx} {CLASS_LABELS[codebook_idx]} | "
@@ -486,6 +487,7 @@ def plot_centroids(
                     label=f"centroid (scaled), cos = {cos_sim:.2f}",
                 )
                 ax.legend(loc="upper right", fontsize=7, framealpha=0.8)
+                ax.set_xlim(t[0], t[-1])
                 ax.set_xlabel("Time (s)")
                 ic_class = CLASS_LABELS[ex["label"]]
                 ax.set_title(
