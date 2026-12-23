@@ -29,6 +29,8 @@ end
 srate = 256;
 segments = unique([brain_info(:,1); non_brain_info(:,1)]);
 num_digits = length(num2str(max(segments)));
+n_padded = 0;
+nan_segments = [];
 for i = 1:length(segments)
     fprintf("Processing segment %d out of %d\n", i, length(segments));
     seg_id = segments(i);
@@ -64,9 +66,14 @@ for i = 1:length(segments)
     data = single(icawinv * comp_data);
 
 
-    EEG = create_eeg_structure(data, eeg_channel_positions, srate, icaweights, icasphere, icawinv);
-    EEG = iclabel(EEG);
-    noisy_labels = EEG.etc.ic_classification.ICLabel.classifications;
+    % Some segments are zero-padded (leading and trailing blocks where all
+    % channels are zero). Run ICLabel on the non-zero samples only; 'data'
+    % is saved unchanged, with the padding.
+    [noisy_labels, n_zero] = iclabel_nonzero_samples(data, eeg_channel_positions, srate, icaweights, icasphere);
+    n_padded = n_padded + (n_zero > 0);
+    if any(isnan(noisy_labels), 'all')
+        nan_segments(end+1) = seg_id; %#ok<AGROW>
+    end
     expert_label_mask = ones(n_comps, 1, 'logical');
 
     % Save subject file
@@ -74,3 +81,8 @@ for i = 1:length(segments)
     save(out_file, 'data', 'srate', 'icaweights', 'icasphere', 'noisy_labels', 'labels', 'expert_label_mask', '-v7');
     fprintf('Created %s\n', out_file);
 end
+
+fprintf('\nSegments processed: %d\n', length(segments));
+fprintf('Segments with zero padding: %d\n', n_padded);
+fprintf('Segments with NaN ICLabel rows: %d %s\n', numel(nan_segments), mat2str(nan_segments));
+assert(isempty(nan_segments), 'ICLabel returned NaN rows in %d segments', numel(nan_segments));
