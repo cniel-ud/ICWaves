@@ -5,10 +5,6 @@ centroid_index,kind,subject,ic,window,label
 68,nonbrain,771,13837.0,263.0,Other
 471,brain,771,13845.0,111.0,Brain
 471,nonbrain,771,13837.0,330.0,Other
-5,brain,771,,,
-5,nonbrain,771,13840.0,68.0,Other
-4,brain,771,,,
-4,nonbrain,771,,,
 19,brain,771,13853.0,291.0,Brain
 19,nonbrain,771,13837.0,88.0,Other
 537,brain,771,13850.0,301.0,Brain
@@ -19,3 +15,7 @@ centroid_index,kind,subject,ic,window,label
 92,nonbrain,771,,,
 603,brain,771,13848.0,98.0,Brain
 603,nonbrain,771,13837.0,271.0,Other
+829,brain,771,13849.0,200.0,Brain
+829,nonbrain,771,13841.0,100.0,Other
+205,brain,771,,,
+205,nonbrain,771,,,
