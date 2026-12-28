@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -5,6 +6,17 @@ from scipy.io import loadmat
 from sklearn.metrics import f1_score
 from numpy.typing import NDArray
 import numpy.typing as npt
+
+
+def get_valid_iclabel_mask(noisy_labels: NDArray) -> NDArray[np.bool_]:
+    """Mask of the ICs whose ICLabel class probabilities contain no NaN.
+
+    ICLabel returns all-NaN probabilities for the ICs of mostly zero-padded
+    segments (e.g. some EPIC segments): their median PSD is 0, its log is -Inf,
+    and normalizing it gives NaN. np.argmax would silently map those rows to
+    class 0 (Brain), so they must be excluded instead.
+    """
+    return ~np.isnan(noisy_labels).any(axis=1)
 
 
 def calculate_iclabel_f1_scores(
@@ -28,6 +40,11 @@ def calculate_iclabel_f1_scores(
     -------
     mean_and_std_df : pd.DataFrame
         Data frame with ICLabel F1 scores, including means and standard deviations.
+
+    Expert-labeled ICs whose ICLabel probabilities contain NaN are excluded,
+    and subjects (segments) with no valid expert-labeled IC are dropped (not
+    scored as 0), so they do not contribute to the means and standard
+    deviations.
     """
     columns = [
         "Prediction window [minutes]",
@@ -43,6 +60,9 @@ def calculate_iclabel_f1_scores(
         # is there a better solution?
         files = list(subdir.glob("*.mat"))
         num_digits = len(str(max([int(f.stem.split("-")[1]) for f in files])))
+        n_excluded_ics = 0
+        n_subj_with_excluded_ics = 0
+        n_dropped_subj = 0
         for subj_id in subj_ids:
             file = subdir.joinpath(f"subj-{subj_id:0{num_digits}}.mat")
             with file.open("rb") as f:
@@ -51,17 +71,35 @@ def calculate_iclabel_f1_scores(
                 labels = data["labels"] - 1
                 noisy_labels = data["noisy_labels"]
 
-            ICLabel_labels = np.argmax(noisy_labels, axis=1)
-            y_expert = labels[expert_label_mask]
-            y_pred_expert = ICLabel_labels[expert_label_mask]
-            brain_f1_score = f1_score(y_expert, y_pred_expert, labels=[0], average=None)
+            valid_mask = get_valid_iclabel_mask(noisy_labels)
+            eval_mask = expert_label_mask & valid_mask
+            n_excluded = (expert_label_mask & ~valid_mask).sum()
+            if n_excluded > 0:
+                n_excluded_ics += n_excluded
+                n_subj_with_excluded_ics += 1
+            if not eval_mask.any():
+                n_dropped_subj += 1
+                continue
+
+            ICLabel_labels = np.argmax(noisy_labels[eval_mask], axis=1)
+            y_expert = labels[eval_mask]
+            brain_f1_score = f1_score(y_expert, ICLabel_labels, labels=[0], average=None)
 
             df.loc[len(df)] = {
                 "Prediction window [minutes]": test_segment_len / 60,
                 "Subject ID": subj_id,
                 "Brain F1 score": brain_f1_score[0],
-                "Number of ICs": expert_label_mask.sum(),
+                "Number of ICs": eval_mask.sum(),
             }
+
+        if n_excluded_ics > 0 or n_dropped_subj > 0:
+            logging.warning(
+                f"ICLabel at {test_segment_len / 60} minutes ({subdir}): excluded "
+                f"{n_excluded_ics} expert-labeled ICs with NaN ICLabel probabilities "
+                f"in {n_subj_with_excluded_ics} of {len(subj_ids)} subjects/segments; "
+                f"dropped {n_dropped_subj} subjects/segments with no valid ICs, "
+                f"{len(subj_ids) - n_dropped_subj} remain"
+            )
 
     std_df = df.groupby("Prediction window [minutes]")["Brain F1 score"].std()
     std_df = std_df.rename("StdDev - iclabel").reset_index()

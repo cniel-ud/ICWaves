@@ -8,15 +8,23 @@ combination the Brain class is analyzed with two covariance-based approaches:
 
 Plot 1 - Positive SHAP Centroids:
    - Computes covariance between SHAP values (target class Brain) and y_true == Brain
-   - Computes mean SHAP across samples for target class Brain
-   - Drops features with mean SHAP < 0
+   - Computes the mean SHAP (target class Brain) over the segments in which the
+     centroid is present (rate > 0), i.e. the push towards Brain when it occurs
+   - Drops features with present-segment mean SHAP < 0 (or never present)
    - Sorts remaining centroids by covariance or max SHAP (descending) and selects top k
 
 Plot 2 - Negative SHAP Centroids:
    - Computes covariance between SHAP values (target class Brain) and y_true == Brain
-   - Computes mean SHAP across samples for target class Brain
-   - Drops features with mean SHAP >= 0
+   - Computes the present-segment mean SHAP as above
+   - Drops features with present-segment mean SHAP >= 0 (or never present)
    - Sorts remaining centroids by covariance or min SHAP (most negative, descending) and selects top k
+
+The split uses the present-segment mean rather than the mean over all segments:
+the latter is dominated by the segments in which the centroid is absent, so its
+sign depends on the class balance of the explained set (and, for the logistic
+regression, on the shift between explained set and background) rather than on
+what the centroid does when it occurs. For the logistic regression the
+present-segment sign matches the sign of the Brain coefficient.
 
 Classifier-specific SHAP explainer:
    - random_forest -> shap.TreeExplainer (interventional)
@@ -121,16 +129,20 @@ def analyze_brain_shap(
     positive=True,
 ):
     """
-    Analyze Brain class centroids with positive or negative mean SHAP.
+    Analyze Brain class centroids that push towards (positive) or away from
+    (negative) Brain when present.
 
     Steps:
     1. Compute covariance between SHAP values (Brain class) and y_true == Brain
-    2. Compute mean SHAP across samples for Brain class
-    3. Drop features based on mean SHAP sign (>= 0 for positive, < 0 for negative)
+    2. Compute mean SHAP for Brain class over the segments in which the centroid
+       is present (eval_bowav > 0)
+    3. Drop features based on that sign (>= 0 for positive, < 0 for negative);
+       centroids never present in the explained set are dropped from both
     4. Sort by covariance or max/min SHAP and get top k
 
     Args:
-        positive: If True, analyze positive mean SHAP centroids; if False, negative
+        eval_bowav: explained segments (n_samples, n_features), used for presence
+        positive: If True, analyze positive centroids; if False, negative
         sort_by: "covariance" or "magnitude"
         full_eval_bowav: Full evaluation dataset for computing occurrence rates
         full_eval_labels: Full evaluation labels for computing occurrence rates
@@ -151,12 +163,19 @@ def analyze_brain_shap(
     max_shap = np.max(brain_shap, axis=0)
     min_shap = np.min(brain_shap, axis=0)
 
-    # Filter based on mean SHAP sign
+    # Mean SHAP over the segments in which each centroid is present
+    present = np.asarray(eval_bowav) > 0
+    n_present = present.sum(axis=0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean_shap_present = (brain_shap * present).sum(axis=0) / n_present
+    ever_present = n_present > 0
+
+    # Filter based on the sign of the present-segment mean SHAP
     if positive:
-        mask = mean_shap >= 0
+        mask = ever_present & (mean_shap_present >= 0)
         magnitude_values = max_shap
     else:
-        mask = mean_shap < 0
+        mask = ever_present & (mean_shap_present < 0)
         magnitude_values = np.abs(min_shap)
 
     # Apply mask based on sort_by
@@ -184,6 +203,8 @@ def analyze_brain_shap(
                 "centroid_index": idx,
                 "covariance": covariances[idx],
                 "mean_shap": mean_shap[idx],
+                "mean_shap_present": mean_shap_present[idx],
+                "n_present": int(n_present[idx]),
                 "max_shap": max_shap[idx],
                 "min_shap": min_shap[idx],
                 "rate_in_brain": rate_in_brain[idx],
@@ -365,11 +386,12 @@ def plot_centroids(
         # Time domain plot (left column)
         time_axis = np.arange(len(waveform)) / sampling_rate
         axes[i, 0].plot(time_axis, waveform)
+        axes[i, 0].set_xlim(time_axis[0], time_axis[-1])
         axes[i, 0].set_xlabel("Time (s)")
         axes[i, 0].set_title(
             f"#{idx} {CLASS_LABELS[codebook_idx]} | "
             f"cov {row['covariance']:.1e} | "
-            rf"$\bar{{\phi}}$ {row['mean_shap']:+.4f}",
+            rf"$\bar{{\phi}}_{{\mathrm{{pres}}}}$ {row['mean_shap_present']:+.4f}",
             fontsize=10,
         )
 
@@ -465,6 +487,7 @@ def plot_centroids(
                     label=f"centroid (scaled), cos = {cos_sim:.2f}",
                 )
                 ax.legend(loc="upper right", fontsize=7, framealpha=0.8)
+                ax.set_xlim(t[0], t[-1])
                 ax.set_xlabel("Time (s)")
                 ic_class = CLASS_LABELS[ex["label"]]
                 ax.set_title(

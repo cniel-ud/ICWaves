@@ -17,6 +17,7 @@ os.environ["MKL_NUM_THREADS"] = "6"
 os.environ["NUMEXPR_NUM_THREADS"] = "6"
 os.environ["OPENBLAS_NUM_THREADS"] = "6"
 
+import logging
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -25,6 +26,7 @@ from tqdm import tqdm
 
 from icwaves.evaluation.config import EvalConfig
 from icwaves.evaluation.evaluation import load_estimator
+from icwaves.evaluation.iclabel import get_valid_iclabel_mask
 from icwaves.evaluation.utils import (
     build_features_based_on_aggregation_method,
     get_eval_cmmn_filter_options,
@@ -187,6 +189,8 @@ def evaluate_iclabel_epic(root):
     all_y_true = []
     all_y_pred = []
 
+    n_excluded_ics = 0
+    n_segments_with_excluded_ics = 0
     print(f"Processing {len(files)} subjects...")
     for file in tqdm(files):
         # Load ICLabel predictions and expert labels
@@ -196,15 +200,26 @@ def evaluate_iclabel_epic(root):
             labels = data["labels"] - 1  # Convert from 1-indexed to 0-indexed
             noisy_labels = data["noisy_labels"]
 
-        # Get ICLabel predictions (argmax of the probability matrix)
-        iclabel_predictions = np.argmax(noisy_labels, axis=1)
+        # Filter to expert-labeled ICs with valid (non-NaN) ICLabel probabilities.
+        # np.argmax would silently map NaN rows to class 0 (Brain).
+        eval_mask = expert_label_mask & get_valid_iclabel_mask(noisy_labels)
+        n_excluded = (expert_label_mask & ~eval_mask).sum()
+        if n_excluded > 0:
+            n_excluded_ics += n_excluded
+            n_segments_with_excluded_ics += 1
 
-        # Filter to expert-labeled ICs only
-        y_true_expert = labels[expert_label_mask]
-        y_pred_expert = iclabel_predictions[expert_label_mask]
+        # Get ICLabel predictions (argmax of the probability matrix)
+        y_true_expert = labels[eval_mask]
+        y_pred_expert = np.argmax(noisy_labels[eval_mask], axis=1)
 
         all_y_true.append(y_true_expert)
         all_y_pred.append(y_pred_expert)
+
+    if n_excluded_ics > 0:
+        logging.warning(
+            f"ICLabel: excluded {n_excluded_ics} expert-labeled ICs with NaN ICLabel "
+            f"probabilities in {n_segments_with_excluded_ics} of {len(files)} segments"
+        )
 
     # Concatenate all predictions and labels
     if all_y_true:

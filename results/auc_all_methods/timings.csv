@@ -1,0 +1,10 @@
+dataset,step,load_s,inference_s,total_s
+emotion_study,bowav,2.9,5.1,8.0
+emotion_study,psd_autocorr,2.3,355.8,358.4
+emotion_study,iclabel,,,0.0
+cue,bowav,2.9,3.7,7.1
+cue,psd_autocorr,2.5,367.1,370.1
+cue,iclabel,,,0.0
+epic,bowav,5.2,48.8,54.5
+epic,psd_autocorr,4.6,1100.9,1105.8
+epic,iclabel,,,26.6

@@ -9,8 +9,6 @@ centroid_index,kind,subject,ic,window,label
 16,nonbrain,771,13837.0,50.0,Other
 23,brain,771,13852.0,322.0,Brain
 23,nonbrain,771,13841.0,264.0,Other
-488,brain,771,,,
-488,nonbrain,771,,,
 68,brain,771,13846.0,10.0,Brain
 68,nonbrain,771,13837.0,263.0,Other
 17,brain,771,13853.0,285.0,Brain
@@ -19,3 +17,5 @@ centroid_index,kind,subject,ic,window,label
 402,nonbrain,771,13840.0,137.0,Other
 88,brain,771,13850.0,225.0,Brain
 88,nonbrain,771,13841.0,166.0,Other
+24,brain,771,13853.0,259.0,Brain
+24,nonbrain,771,,,

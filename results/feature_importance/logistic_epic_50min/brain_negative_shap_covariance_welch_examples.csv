@@ -17,5 +17,5 @@ centroid_index,kind,subject,ic,window,label
 765,nonbrain,771,13840.0,383.0,Other
 439,brain,771,13845.0,271.0,Brain
 439,nonbrain,771,13840.0,325.0,Other
-148,brain,771,13848.0,344.0,Brain
-148,nonbrain,771,13840.0,356.0,Other
+363,brain,771,,,
+363,nonbrain,771,13837.0,36.0,Other

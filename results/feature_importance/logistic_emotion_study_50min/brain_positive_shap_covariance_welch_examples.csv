@@ -1,8 +1,10 @@
 centroid_index,kind,subject,ic,window,label
-4,brain,6,1026,1645,Brain
-4,nonbrain,6,1121,450,Muscle
+21,brain,6,1016,1425,Brain
+21,nonbrain,6,1035,1128,Muscle
 88,brain,6,1018,1716,Brain
 88,nonbrain,6,1078,555,Muscle
+205,brain,6,1019,650,Brain
+205,nonbrain,6,1082,356,Muscle
 3,brain,6,1015,1913,Brain
 3,nonbrain,6,1119,1096,Muscle
 86,brain,6,1028,990,Brain
@@ -17,5 +19,3 @@ centroid_index,kind,subject,ic,window,label
 516,nonbrain,6,1048,1147,Muscle
 68,brain,6,1018,1705,Brain
 68,nonbrain,6,1056,1792,Muscle
-385,brain,6,1024,1561,Brain
-385,nonbrain,6,1078,251,Muscle

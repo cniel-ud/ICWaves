@@ -20,7 +20,11 @@ from icwaves.argparser import (
     create_argparser_all_params,
     create_argparser_one_parameter_one_split,
 )
-from icwaves.data.loading import get_feature_extractor, load_data_bundles
+from icwaves.data.loading import (
+    check_pseudo_labels,
+    get_feature_extractor,
+    load_data_bundles,
+)
 from icwaves.model_selection.hpo_utils import get_base_parameters, build_grid_parameters
 
 
@@ -46,6 +50,8 @@ if __name__ == "__main__":
 
     # Load or prepare data based on feature extractor type
     data_bundles = load_data_bundles(args)
+    for db in data_bundles.values():
+        check_pseudo_labels(db)
 
     feature_extractor = get_feature_extractor(args.feature_extractor, data_bundles)
 
